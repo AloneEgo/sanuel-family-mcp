@@ -10,6 +10,7 @@ Tool registration depends on the server process configured in Hermes. This refer
 | `get_account_balance` | Reads a ledger balance. / Читает остаток счёта. | No |
 | `list_transactions` | Reads detailed transactions; supports account/date filters, split categories grouped. / История операций с фильтрами; разбитые операции сгруппированы. | No |
 | `get_budget_info` | Compatibility listing of accounts and categories. / Совместимый список счетов и категорий. | No |
+| `find_duplicate_candidates` | Read-only possible-duplicate lookup by account, date, amount and optional payee/description clue. / Поиск возможного дубля по счёту, дате, сумме и подсказке контрагента или описания (только чтение). | No |
 
 | `add_transaction` | Adds ordinary expense/income; refuses a likely duplicate unless explicitly confirmed. / Добавляет расход или доход; блокирует вероятный дубль до явного подтверждения. | Yes |
 | `transfer_between_accounts` | Creates linked outgoing/incoming transfer entries; same currency and precision required. / Создаёт связанные исходящую и входящую записи; валюта и точность должны совпадать. | Yes |
