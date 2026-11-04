@@ -1,5 +1,7 @@
 # Работа с бюджетом через ИИ / Using the budget MCP with AI
 
+**Примечание / Note:** This is an independent personal-use project for Sanuel Family, not affiliated with its developers. It is provided as-is without guarantees or support commitments. / Независимый проект для личного использования с Sanuel Family; не связан с разработчиками приложения и предоставляется «как есть», без гарантий и обязательств по поддержке.
+
 ## Русский
 
 Пишите ИИ обычным языком. Например:

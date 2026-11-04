@@ -1,4 +1,9 @@
-"""MCP server for local YaBudget SQLite data."""
+"""Independent personal-use MCP server for Sanuel Family SQLite data.
+
+Not affiliated with or endorsed by Sanuel Family developers. Provided as-is,
+without warranties or guarantees. Set YABUDGET_DB to the actual database path;
+the database filename itself can be anything.
+"""
 from __future__ import annotations
 import os, sqlite3
 from datetime import date, datetime

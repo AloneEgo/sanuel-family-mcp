@@ -1,5 +1,7 @@
 # Available MCP functions / Доступные функции MCP
 
+This is an independent personal-use project for Sanuel Family, not affiliated with its developers. It is provided as-is without guarantees or support commitments. / Независимый проект для личного использования с Sanuel Family, не связанный с разработчиками приложения; предоставляется «как есть», без гарантий и обязательств по поддержке.
+
 Tool registration depends on the server process configured in Hermes. This reference describes tools implemented in `src/server.py`; verify discovery after restarting Hermes.
 
 | Tool | What it does | Writes data? |

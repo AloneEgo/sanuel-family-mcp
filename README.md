@@ -1,14 +1,12 @@
 # Sanuel Budget MCP Server
 
+Personal-use project for Sanuel Family; independent and not affiliated with its developers. Provided as-is without warranties, promises, or support obligations. / Проект для личного использования с Sanuel Family; независимый и не связанный с разработчиками приложения. Предоставляется «как есть», без гарантий, обещаний и обязательств по поддержке.
+
 **Документация:** [Русский](#русский) | [English](#english)
-
-Локальный MCP-сервер для чтения и управления данными Sanuel Family / YaBudget в SQLite. / Local MCP server for reading and managing Sanuel Family / YaBudget data stored in SQLite.
-
-> **Предупреждение / Warning:** сервер изменяет финансовые записи. Сначала сделайте резервную копию и проверьте запись на отдельной копии базы. / This server modifies financial records. Back up the database and test writes against a disposable copy first.
 
 ## Documentation / Документация
 
-Это единый README репозитория: сначала раздел на русском, затем на английском. Подробные примеры и перечень инструментов находятся в [USER_GUIDE.md](USER_GUIDE.md) и [FUNCTIONS.md](FUNCTIONS.md). This is the repository's single README: Russian first, then English. See the focused [user guide](USER_GUIDE.md) and [tool reference](FUNCTIONS.md) for examples and complete tool descriptions.
+Единый README: сначала русский раздел, затем английский. Подробности — в [USER_GUIDE.md](USER_GUIDE.md) и [FUNCTIONS.md](FUNCTIONS.md). / This single README presents Russian first, then English. See [USER_GUIDE.md](USER_GUIDE.md) and [FUNCTIONS.md](FUNCTIONS.md) for details.
 
 ---
 
@@ -16,19 +14,16 @@
 
 ## Возможности
 
-Сервер предоставляет инструменты MCP для чтения счетов, остатков, категорий, контрагентов и истории операций; добавления расходов и доходов; переводов между счетами; создания категорий и контрагентов по явному запросу; изменения дат, редактирования и удаления операций; фиксации остатка; чтения, поиска и изменения комментариев операций и строк распределения по категориям. Полный перечень и указание операций записи — в [FUNCTIONS.md](FUNCTIONS.md); примеры запросов — в [USER_GUIDE.md](USER_GUIDE.md).
+Сервер предоставляет инструменты MCP для чтения счетов, остатков, категорий, контрагентов и истории; добавления расходов и доходов; переводов; создания категорий и контрагентов по явному запросу; изменения, удаления и фиксации операций; чтения и изменения комментариев. Полный список — в [FUNCTIONS.md](FUNCTIONS.md); примеры — в [USER_GUIDE.md](USER_GUIDE.md).
 
-### Защита от возможных дублей
+### Проверка возможных дублей
 
-Перед записью расхода или дохода `add_transaction` проверяет операции по тому же счёту, дате и абсолютной сумме. Совпадение может уточняться по существующему контрагенту или первому значимому слову описания. Если найдены возможные дубли, сервер не выполняет запись и возвращает ошибку. ИИ должен показать кандидатов и спросить, отменить ли добавление, изменить данные или намеренно записать повтор. `allow_duplicate=true` разрешено только после явного подтверждения пользователя.
+Перед добавлением расхода или дохода сервер проверяет совпадения по счёту, дате и абсолютной сумме, при наличии уточняя по контрагенту/описанию. При совпадении запись не выполняется. ИИ должен показать найденные записи и спросить: отменить, изменить данные или намеренно добавить повтор. `allow_duplicate=true` допустимо только после явного подтверждения пользователя.
 
-## Требования и установка
+## Установка
 
-- Python 3.10 или новее.
-- MCP Python SDK v1 (`mcp>=1.9,<2`); SDK v2 несовместим с используемым импортом FastMCP.
-- Совместимая база SQLite Sanuel Family / YaBudget. Схема проверялась на образцах YaBudget 13.6.7; другую версию проверьте на копии базы.
-
-Создайте окружение и установите зависимости:
+- Python 3.10+ и MCP Python SDK v1 (`mcp>=1.9,<2`).
+- Совместимая SQLite-база Sanuel Family; проверяйте совместимость схемы на копии.
 
 ```powershell
 py -3 -m venv .venv
@@ -39,7 +34,7 @@ py -3 -m venv .venv
 
 ## Настройка Hermes
 
-Укажите абсолютные пути к интерпретатору, скрипту и базе. `YABUDGET_DB` обязателен; путь к базе не зашит в исходный код.
+`YABUDGET_DB` — имя переменной окружения, а не имя базы или требование к названию файла. Укажите в значении переменной фактический путь к SQLite-файлу; имя файла может быть любым.
 
 ```yaml
 mcp_servers:
@@ -47,52 +42,44 @@ mcp_servers:
     command: "D:/path/to/repository/.venv/Scripts/python.exe"
     args: ["D:/path/to/repository/src/server.py"]
     env:
-      YABUDGET_DB: "D:/path/to/YaBudget.db"
+      YABUDGET_DB: "D:/path/to/your-budget-file.db"
 ```
 
-Убедитесь, что все пути существуют и доступны процессу Hermes. После изменения конфигурации перезапустите процесс Hermes, обслуживающий нужный канал, и проверьте обнаружение инструментов именно в этом канале. Успешный тест MCP из CLI не гарантирует их доступность в Telegram-сессии: проверьте также настройки инструментов Telegram и включение сервера для этой платформы.
+В Unix используйте абсолютные пути вашей системы. Если переменная не задана или путь неверен, сервер не сможет открыть базу. После изменения конфигурации перезапустите Hermes и проверьте инструменты в целевом канале; успешный CLI-тест не гарантирует доступность в Telegram.
 
-## Безопасность и ограничения
+## Безопасность
 
-- Тестируйте запись только на отдельной временной базе, никогда не на личном бюджете.
+- Сделайте резервную копию; тестируйте запись только на отдельной копии базы.
 - Неизвестные контрагенты и категории не создаются автоматически.
-- Переводы требуют совпадающих валюты и точности, существующих категорий перевода и создают связанные записи.
-- Суммы распределения по категориям должны точно совпадать с суммой операции.
-- Изменение или удаление стороны связанного перевода затрагивает обе записи.
-- Фиксация остатка создаёт корректирующую запись; проверьте счёт и целевой остаток до выполнения.
-- После записи перечитайте затронутые операции и баланс.
-- Не добавляйте в Git базы, выгрузки, резервные копии, логи, секреты и локальные настройки; перед публикацией проверяйте diff и историю.
+- Переводы требуют совпадающих валюты и точности, а также существующих категорий; создаётся связанная пара записей.
+- Суммы распределения должны точно совпадать с суммой операции.
+- Изменение или удаление одной стороны перевода затрагивает обе записи.
+- Фиксация остатка создаёт корректирующую запись; проверьте счёт и сумму.
+- После записи перечитайте операцию и баланс.
+- Не добавляйте в Git базы, выгрузки, резервные копии, логи, секреты или личные настройки.
 
-## Проверка
-
-```powershell
-.venv\Scripts\python.exe -m unittest discover -s tests -p "test*.py" -v
-.venv\Scripts\python.exe -m py_compile src/server.py
-```
-
-Тесты записи используют отдельную временную базу и изолированные фикстуры; личную базу для тестов не используйте.
-
+## Проверка и структура
 
 ```text
-src/server.py                       MCP-сервер
-tests/test_operations.py            тесты на изолированной SQLite-базе
+src/server.py                       реализация сервера
+tests/test_operations.py            тесты на временной SQLite-базе
 skills/sanuel-budget-mcp/SKILL.md   рабочий процесс агента
 FUNCTIONS.md                        справочник инструментов (RU/EN)
-USER_GUIDE.md                       пользовательские примеры (RU/EN)
-README.md                           единый README: русский, затем английский
+USER_GUIDE.md                       примеры запросов (RU/EN)
+README.md                           единый двуязычный README
 requirements.txt                    зависимость MCP SDK
 ```
 
-Тесты запускаются командами ниже. Репозиторий разработки — единственный источник истины; разворачивайте runtime-копию только из проверенного исходника. Перед публикацией проверьте тесты, diff, Git-индекс и историю. Не добавляйте базы, выгрузки, резервные копии, логи, секреты, локальные настройки и runtime-копии.
-
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s tests -p "test*.py" -v
 .venv\Scripts\python.exe -m py_compile src/server.py
 ```
 
+Тесты записи должны использовать изолированную временную базу. Репозиторий — источник истины; runtime-копии разворачивайте только из проверенного исходника.
+
 ## Лицензия
 
-MIT; см. [LICENSE](LICENSE).
+MIT; см. [LICENSE](LICENSE). Лицензия не означает поддержку, гарантию или обязательство сопровождать проект.
 
 ---
 
@@ -100,19 +87,16 @@ MIT; см. [LICENSE](LICENSE).
 
 ## Features
 
-The server provides MCP tools to read accounts, balances, categories, payees, and transaction history; add expenses and income; transfer money between accounts; create categories and payees on explicit request; change dates, edit and delete transactions; reconcile balances; and read, search, and update transaction and category-allocation comments. See [FUNCTIONS.md](FUNCTIONS.md) for the full tool list and read/write classification, and [USER_GUIDE.md](USER_GUIDE.md) for example prompts.
+This independent personal-use MCP server for Sanuel Family reads accounts, balances, categories, payees, and transaction history; adds expenses and income; transfers funds; creates categories and payees on explicit request; edits and deletes entries; reconciles balances; and reads or updates comments. See [FUNCTIONS.md](FUNCTIONS.md) for tools and [USER_GUIDE.md](USER_GUIDE.md) for examples.
 
-### Possible-duplicate protection
+### Possible duplicate check
 
-Before inserting an expense or income, `add_transaction` checks for entries with the same account, date, and absolute amount. A supplied existing payee or the first meaningful description word may further narrow the candidates. If possible duplicates are found, the server does not write and returns an error. The AI should show the candidates and ask whether to cancel, correct the details, or intentionally record a repeat. Use `allow_duplicate=true` only after explicit user confirmation.
+Before adding an expense or income, the server checks for matches by account, date, and absolute amount, optionally narrowing by payee/description. A match blocks the write. The AI should show candidates and ask whether to cancel, change details, or intentionally add a repeat. Use `allow_duplicate=true` only after explicit user confirmation.
 
-## Requirements and installation
+## Installation
 
-- Python 3.10 or later.
-- MCP Python SDK v1 (`mcp>=1.9,<2`); SDK v2 is incompatible with the server's FastMCP import.
-- A compatible Sanuel Family / YaBudget SQLite database. The schema was checked against YaBudget 13.6.7 samples; validate other versions on a database copy.
-
-Create a virtual environment and install dependencies:
+- Python 3.10+ and MCP Python SDK v1 (`mcp>=1.9,<2`).
+- A compatible Sanuel Family SQLite database; validate schema compatibility against a copy.
 
 ```powershell
 py -3 -m venv .venv
@@ -123,7 +107,7 @@ On Unix, use `.venv/bin/python`.
 
 ## Configure Hermes
 
-Set absolute paths to the interpreter, server script, and database. `YABUDGET_DB` is required; no database path is hard-coded in the source.
+`YABUDGET_DB` is an environment-variable name, not the database name or a required filename. Set its value to the actual SQLite path; the file may have any name.
 
 ```yaml
 mcp_servers:
@@ -131,27 +115,45 @@ mcp_servers:
     command: "/absolute/path/to/repository/.venv/bin/python"
     args: ["/absolute/path/to/repository/src/server.py"]
     env:
-      YABUDGET_DB: "/absolute/path/to/YaBudget.db"
+      YABUDGET_DB: "/absolute/path/to/your-database-file.db"
 ```
 
-Verify the paths exist and are accessible to Hermes. After changing configuration, restart the Hermes process serving the target channel and check tool discovery in that channel. A successful MCP CLI test alone does not guarantee availability in a Telegram session; also check Telegram's tool settings and ensure this MCP server is enabled for the platform.
+Use absolute paths for your platform. If the variable is unset or the path is invalid, the server cannot open the database. Restart Hermes after configuration changes and verify tool discovery in the target channel; CLI success alone does not prove Telegram availability.
 
-## Safety and limitations
+## Safety
 
-- Test writes only against a disposable database, never a personal budget.
-- Unknown payees and categories are not created implicitly.
-- Transfers require matching currency and precision, existing transfer categories, and create linked entries.
-- Category allocations must add up exactly to the transaction total.
-- Editing or deleting either side of a linked transfer affects both entries.
-- Balance reconciliation creates an adjustment entry; verify the account and target balance first.
-- Read back affected transactions and balances after writes.
-- Do not commit databases, exports, backups, logs, secrets, or local settings. Review the diff and history before publishing.
+- Back up the database and test writes only against a separate copy.
+- Unknown payees/categories are not created implicitly.
+- Transfers need matching currency/precision and existing transfer categories; each creates linked entries.
+- Allocation amounts must equal the transaction total.
+- Editing/deleting either side of a transfer affects both entries.
+- Balance reconciliation creates an adjustment; verify account and amount first.
+- Read back changed transactions and balances.
+- Do not commit databases, exports, backups, logs, secrets, or personal settings.
 
-## Tests
+## Validation and repository layout
+
+```text
+src/server.py                       MCP server implementation
+tests/test_operations.py            isolated SQLite tests
+skills/sanuel-budget-mcp/SKILL.md   agent workflow
+FUNCTIONS.md                        tool reference (RU/EN)
+USER_GUIDE.md                       usage examples (RU/EN)
+README.md                           single bilingual README
+requirements.txt                    MCP SDK dependency
+```
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s tests -p "test*.py" -v
 .venv\Scripts\python.exe -m py_compile src/server.py
 ```
 
-All write tests must use isolated temporary databases, never a live budget.
+Write tests must use isolated temporary databases. The development repository is the source of truth; deploy runtime copies only from tested source.
+
+## Disclaimer
+
+This independent personal-use project is not affiliated with or endorsed by Sanuel Family developers. It is provided “as is,” without warranties or guarantees. No promises or obligations are made regarding support, updates, or maintenance. Use it at your own risk and keep backups.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The license does not imply endorsement, support, or a warranty.
