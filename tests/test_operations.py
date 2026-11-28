@@ -74,6 +74,21 @@ class TestBudgetOperations(unittest.TestCase):
         try: self.p.unlink()
         except PermissionError: pass
 
+    def test_list_transactions_preserves_all_split_allocations_at_limit(self):
+        with sqlite3.connect(self.p) as c:
+            c.executemany('insert into reg_cat(register_id,category_id,money,price) values(1,1,-1,1)', [() for _ in range(15)])
+        result = self.m.list_transactions(account_name='Test Source', limit=1)
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(len(result['transactions'][0]['categories']), 16)
+
+    def test_list_transactions_limit_counts_transactions_not_allocations(self):
+        with sqlite3.connect(self.p) as c:
+            c.execute("insert into register(id,date,time,sum,account_id,flag) values(2,'2026-11-02','10:00:00',-500,1,0)")
+            c.executemany('insert into reg_cat(register_id,category_id,money,price) values(2,1,-1,1)', [() for _ in range(25)])
+        result = self.m.list_transactions(account_name='Test Source', date_from='2026-11-01', date_to='2026-11-02', limit=2)
+        self.assertEqual([r['id'] for r in result['transactions']], [2, 1])
+        self.assertEqual([len(r['categories']) for r in result['transactions']], [25, 1])
+
     def test_entity_creation(self):
         x=self.m.create_payee('New Cafe'); y=self.m.create_category('Dining','expense')
         with sqlite3.connect(self.p) as c:
@@ -108,6 +123,23 @@ class TestBudgetOperations(unittest.TestCase):
         with sqlite3.connect(self.p) as c:
             self.assertEqual(c.execute('select date,sum,type,comment from register where id=1').fetchone(),('2026-11-03',-2000,1,'updated'))
             self.assertEqual(c.execute('select category_id,money from reg_cat where register_id=1 order by category_id').fetchall(),[(1,-750),(2,-1250)])
+
+    def test_edit_preserves_transaction_time(self):
+        self.m.edit_transaction(1, 'Test Source', 10, [{'category_name':'Lunch','amount':10}], 'Test Merchant', 'fixture', '2026-11-01')
+        with sqlite3.connect(self.p) as c:
+            self.assertEqual(c.execute('select time from register where id=1').fetchone()[0], '10:00:00')
+
+    def test_edit_preserves_comment_for_retained_allocation(self):
+        self.m.edit_transaction(1, 'Test Source', 20, [{'category_name':'Lunch','amount':10},{'category_name':'Groceries','amount':10}], 'Test Merchant', 'fixture', '2026-11-01')
+        with sqlite3.connect(self.p) as c:
+            self.assertEqual(c.execute('select comment from reg_cat where register_id=1 and category_id=1').fetchone()[0], 'initial item')
+
+    def test_edit_rejects_removal_of_commented_allocation_atomically(self):
+        with self.assertRaisesRegex(ValueError, 'Cannot safely preserve'):
+            self.m.edit_transaction(1, 'Test Source', 10, [{'category_name':'Groceries','amount':10}], 'Test Merchant', 'changed', '2026-11-02')
+        with sqlite3.connect(self.p) as c:
+            self.assertEqual(c.execute('select date,time,sum,comment from register where id=1').fetchone(), ('2026-11-01','10:00:00',-1000,'fixture'))
+            self.assertEqual(c.execute('select category_id,comment from reg_cat where register_id=1').fetchall(), [(1,'initial item')])
 
     def test_transfer_edit(self):
         t=self.m.transfer_between_accounts('Test Source','Test Destination',5,'initial','2026-11-01')
