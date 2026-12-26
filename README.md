@@ -6,7 +6,7 @@ Personal-use project for Sanuel Family; independent and not affiliated with its 
 
 ## Documentation / Документация
 
-Единый README: сначала русский раздел, затем английский. Подробности — в [USER_GUIDE.md](USER_GUIDE.md) и [FUNCTIONS.md](FUNCTIONS.md). / This single README presents Russian first, then English. See [USER_GUIDE.md](USER_GUIDE.md) and [FUNCTIONS.md](FUNCTIONS.md) for details.
+Единый README: сначала русский раздел, затем английский. Подробности — в [USER_GUIDE.md](USER_GUIDE.md) и [FUNCTIONS.md](FUNCTIONS.md), история версий — в [CHANGELOG.md](CHANGELOG.md). / This single README presents Russian first, then English. See [USER_GUIDE.md](USER_GUIDE.md), [FUNCTIONS.md](FUNCTIONS.md) and [CHANGELOG.md](CHANGELOG.md) for details.
 
 ---
 
@@ -69,6 +69,8 @@ skills/sanuel-budget-mcp/SKILL.md   рабочий процесс агента
 FUNCTIONS.md                        справочник инструментов (RU/EN)
 USER_GUIDE.md                       примеры запросов (RU/EN)
 README.md                           единый двуязычный README
+CHANGELOG.md                        история версий (RU/EN)
+LICENSE                             MIT
 requirements.txt                    зависимость MCP SDK
 ```
 
@@ -153,6 +155,8 @@ skills/sanuel-budget-mcp/SKILL.md   agent workflow
 FUNCTIONS.md                        tool reference (RU/EN)
 USER_GUIDE.md                       usage examples (RU/EN)
 README.md                           single bilingual README
+CHANGELOG.md                        version history (RU/EN)
+LICENSE                             MIT
 requirements.txt                    MCP SDK dependency
 ```
 

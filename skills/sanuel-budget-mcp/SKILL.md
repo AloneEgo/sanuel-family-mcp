@@ -9,7 +9,7 @@ version: 1.0.0
 For this repository's MCP server and a local YaBudget SQLite database.
 
 ## Schema and safety
-- Never test mutations on live DB. Copy it; set `DB_PATH` to that copy.
+- Never test mutations on live DB. Copy it; set `YABUDGET_DB` to that copy.
 - Category `type`: 1 expense, 2 income, 3 transfer, 4 service. `trans_type`: transfer direction 1 out, 2 in; ordinary categories can be NULL or 0.
 - Display balance matched `SUM(register.sum)` by account with `flag=0`, divided by `accounts.digits`.
 - Ordinary transactions store signed `register.sum` and `reg_cat.money`; use category type for direction and Decimal/ROUND_HALF_UP for minor units. `register.type` is not a simple income/expense classifier.
@@ -37,13 +37,13 @@ For this repository's MCP server and a local YaBudget SQLite database.
 
 ## Tests
 - Follow RED-GREEN: write a failing test before production code, and run it to confirm the expected failure.
-- Isolate tests from production code: copy the server into the test workspace or load the repository's server path directly, then set `DB_PATH` to a unique throwaway SQLite fixture before importing/calling mutation tools. Never import or call the live server module against its default database from a test.
+- Isolate tests from production code: copy the server into the test workspace or load the repository's server path directly, then set `YABUDGET_DB` to a unique throwaway SQLite fixture before importing/calling mutation tools. Never import or call the live server module against its default database from a test.
 - Give each test a unique DB filename; on Windows, SQLite handles may prevent deleting/reusing an open fixture.
 - Seed fixtures with explicit, deterministic IDs and assert against the fixture's actual path; do not rely on auto-increment values or inspect a different DB than the tool wrote.
 - Assert exact rows/signs, reciprocal transfer links, category/payee references, resulting balance, rollback, and no implicit entity creation. For balance-fix tests, assert both `fixbalance` checkpoint and the resulting ledger balance; the adjustment row is delta-to-checkpoint, not necessarily negative.
 - For edit/delete, test ordinary entries, split allocations, paired transfers, and rejection of unsupported/ambiguous records. Verify linked transfer endpoints update/delete atomically.
 - Compile and run tests using the project's configured Python virtual environment.
 - After MCP schema changes restart Hermes and inspect newly discovered tool signatures; old sessions can cache tools.
-- Always override `DB_PATH` for tests and query that exact fixture path.
+- Always override `YABUDGET_DB` for tests and query that exact fixture path.
 
 Hermes config should use `<repo>/.venv/Scripts/python.exe` with args `<repo>/src/server.py`.
