@@ -46,4 +46,8 @@ For this repository's MCP server and a local YaBudget SQLite database.
 - After MCP schema changes restart Hermes and inspect newly discovered tool signatures; old sessions can cache tools.
 - Always override `YABUDGET_DB` for tests and query that exact fixture path.
 
+## Invariants
+- Ledger writes (`add_transaction`, `transfer_between_accounts`, `update_transaction_date`, `delete_transaction`, `edit_transaction`, `edit_transfer`, `fix_account_balance`) return `invariants_ok`; when false, `invariants_problems` lists what the book violates. Report the problems instead of claiming success; the write is already committed.
+- `check_invariants` is a read-only full check (allocation sums, transfer pairing, references, signs, zero sums, future dates). Run it before reporting after a batch or when a previous write returned `invariants_ok=false`.
+
 Hermes config should use `<repo>/.venv/Scripts/python.exe` with args `<repo>/src/server.py`.

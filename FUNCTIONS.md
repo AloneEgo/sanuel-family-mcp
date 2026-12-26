@@ -13,6 +13,7 @@ Tool registration depends on the server process configured in Hermes. This refer
 | `list_transactions` | Reads detailed transactions; supports account/date filters, split categories grouped. / История операций с фильтрами; разбитые операции сгруппированы. | No |
 | `get_budget_info` | Compatibility listing of accounts and categories. / Совместимый список счетов и категорий. | No |
 | `find_duplicate_candidates` | Read-only possible-duplicate lookup by account, date, amount and optional payee/description clue. / Поиск возможного дубля по счёту, дате, сумме и подсказке контрагента или описания (только чтение). | No |
+| `check_invariants` | Read-only ledger integrity check: allocation sums, transfer pairing, references, sign consistency, zero sums, future dates. / Проверка целостности книги: суммы разнесения, парность переводов, ссылки, знаки, нулевые суммы, даты в будущем (только чтение). | No |
 
 | `add_transaction` | Adds ordinary expense/income; refuses a likely duplicate unless explicitly confirmed. / Добавляет расход или доход; блокирует вероятный дубль до явного подтверждения. | Yes |
 | `transfer_between_accounts` | Creates linked outgoing/incoming transfer entries; same currency and precision required. / Создаёт связанные исходящую и входящую записи; валюта и точность должны совпадать. | Yes |
@@ -35,4 +36,5 @@ Tool registration depends on the server process configured in Hermes. This refer
 - Do not call create/edit/delete/fix-balance tools unless the user clearly requested that write. / Не вызывайте изменяющие функции без явного запроса пользователя.
 - Unknown entities should be discussed with the user: suggest suitable existing choices and offer creation as an explicit alternative. / Если сущность не найдена, предложите подходящие существующие варианты и создание как отдельный вариант; уточните выбор.
 - Transfers only support matching currency/precision and existing transfer categories. / Переводы возможны только между совместимыми счетами и при наличии категорий перевода.
+- Ledger-mutating tools return `invariants_ok`; when false they also return `invariants_problems` listing violations to report and fix. The check runs after commit and never rolls back. / Изменяющие книгу функции возвращают `invariants_ok`; при `false` рядом `invariants_problems` со списком нарушений. Проверка выполняется после коммита и ничего не откатывает.
 - Verify each mutation by reading the affected transaction(s) and balance. / После изменения перечитайте операцию и баланс.

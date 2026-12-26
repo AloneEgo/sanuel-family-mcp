@@ -17,7 +17,7 @@
 
 ### Что умеет сервер
 
-Сервер предоставляет чтение счетов, остатков, истории, категорий и контрагентов; добавление расходов/доходов; парные переводы; создание категорий и контрагентов; смену даты; редактирование и удаление операций; фиксацию остатка.
+Сервер предоставляет чтение счетов, остатков, истории, категорий и контрагентов; добавление расходов/доходов; парные переводы; создание категорий и контрагентов; смену даты; редактирование и удаление операций; фиксацию остатка. Отдельно можно проверить целостность книги (`check_invariants`, только чтение); ответ любой записи в книгу содержит `invariants_ok`, а при нарушении — `invariants_problems`.
 
 ### Важно
 
@@ -43,7 +43,7 @@ Talk to the AI in ordinary language. For example:
 
 ### What the server can do
 
-The server provides account/balance/history/category/payee reads, expense/income creation, paired transfers, reference-data creation, date/edit/delete operations, balance reconciliation, and comment read/search/update/clear. Expense/income creation has a duplicate preflight and blocks likely repeats unless the user explicitly confirms `allow_duplicate=true`.
+The server provides account/balance/history/category/payee reads, expense/income creation, paired transfers, reference-data creation, date/edit/delete operations, balance reconciliation, and comment read/search/update/clear. Expense/income creation has a duplicate preflight and blocks likely repeats unless the user explicitly confirms `allow_duplicate=true`. Integrity can be checked separately (`check_invariants`, read-only); every ledger write reports `invariants_ok` and, when false, `invariants_problems`.
 
 ### Important
 

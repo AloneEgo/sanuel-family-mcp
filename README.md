@@ -64,6 +64,7 @@ mcp_servers:
 src/server.py                       реализация сервера
 tests/test_operations.py            тесты на временной SQLite-базе
 tests/test_efficiency.py            тесты числа запросов и компактности ответов
+tests/test_invariants.py            тесты проверки целостности книги
 tests/run_tests.py                  запуск тестов без pytest
 skills/sanuel-budget-mcp/SKILL.md   рабочий процесс агента
 FUNCTIONS.md                        справочник инструментов (RU/EN)
@@ -88,6 +89,7 @@ requirements.txt                    зависимость MCP SDK
 
 - Ответы не содержат «шумовых» полей: `null`, пустые строки и значения по умолчанию опускаются. Отсутствие `payee`/`comment` означает, что они пустые; отсутствие `path` — категория корневая; отсутствие `hidden` — категория видима; `hide=0` у контрагента не выводится. `type_code` в списке категорий опускается, так как полностью определяется полем `kind`.
 - Каждый вызов открывает одно соединение SQLite и гарантированно закрывает его; списки строятся за фиксированное число запросов (без запроса на каждую категорию или строку).
+- После записи в книгу инструмент возвращает `invariants_ok`; при `false` рядом `invariants_problems` — нарушения (сумма разнесения не равна сумме проводки, битые ссылки и парность переводов, сироты `reg_cat`, знак разнесения не по типу категории, нулевая сумма вне служебных типов, даты в будущем). Полная проверка без записи — `check_invariants`; кросс-валютные пары переводов считаются обменом и ошибкой не являются. Проверка занимает ~7 мс на книге в 2 900 проводок, выполняется после коммита и ничего не откатывает.
 - Соединение с базой всегда закрывается до возврата результата.
 
 ## Лицензия
@@ -150,6 +152,7 @@ Use absolute paths for your platform. If the variable is unset or the path is in
 src/server.py                       MCP server implementation
 tests/test_operations.py            isolated SQLite tests
 tests/test_efficiency.py            query-count and payload-compactness tests
+tests/test_invariants.py            ledger invariant check tests
 tests/run_tests.py                  test runner that needs no pytest
 skills/sanuel-budget-mcp/SKILL.md   agent workflow
 FUNCTIONS.md                        tool reference (RU/EN)
@@ -174,6 +177,7 @@ Write tests must use isolated temporary databases. The development repository is
 
 - Responses omit noise fields: `null`, empty strings, and defaults are dropped. A missing `payee`/`comment` means empty; a missing `path` means the category is a root; a missing `hidden` means visible; `hide=0` on a payee is not emitted. `type_code` is omitted from category listings because `kind` fully determines it.
 - Every call opens one SQLite connection and always closes it; listings cost a fixed number of queries (no query per category or per row), so a wider date range or a larger limit does not multiply round trips.
+- Every ledger write returns `invariants_ok`; when false it also returns `invariants_problems` (allocation sum mismatch, broken or unpaired transfers, orphan `reg_cat` rows, allocation sign differs from category type, zero amount outside service types, future dates). The full read-only check is `check_invariants`; cross-currency transfer pairs are an exchange, not a violation. The check costs ~7 ms on a 2,900-entry book, runs after commit, and never rolls back.
 
 ## Disclaimer
 

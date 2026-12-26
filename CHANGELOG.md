@@ -2,6 +2,14 @@
 
 Формат: [Keep a Changelog](https://keepachangelog.com/ru/1.0.0/), версии по [SemVer](https://semver.org/lang/ru/). / Format: Keep a Changelog, versions follow SemVer.
 
+## 1.1.0 — 2026-12-26
+
+### Добавлено / Added
+
+- Инструмент `check_invariants` (только чтение) — проверки книги перенесены из отдельного скрипта в сервер: сумма разнесения равна сумме проводки и разнесение есть, парность переводов (`connected_id` симметричен, счета разные, сумма одно-валютной пары = 0, итог по валюте = 0), FK, сироты `reg_cat`, знак разнесения по типу категории, нулевая сумма только у служебных типов (3, 5), даты не в будущем. Кросс-валютные пары — обмен, не нарушение. / `check_invariants` read-only tool with the ledger checks moved into the server; cross-currency transfer pairs are an exchange, not a violation.
+- Изменяющие книгу инструменты возвращают `invariants_ok`, при нарушении — `invariants_problems`. Проверка идёт в том же соединении после коммита (~7 мс на 2 900 проводок) и ничего не откатывает. / Ledger-mutating tools return `invariants_ok` and, when false, `invariants_problems`; the check runs in the same connection after commit and never rolls back.
+- `tests/test_invariants.py` — 12 тестов: чистая книга, каждый класс нарушений, ответ мутаций, кросс-валютная пара. / `tests/test_invariants.py` with 12 tests.
+
 ## 1.0.0 — 2026-12-26
 
 Первый публичный релиз. / First public release.

@@ -167,6 +167,74 @@ def _duplicates(db, account_name, transaction_date, amount, description="", paye
                 del c[k]
     return bool(candidates), candidates
 
+_SERVICE_TYPES=(3,5)
+_TEMPLATE_TYPE=-1
+
+def _invariants(db):
+    """Read-only ledger invariant check (mirrors yabudget-invariants.py).
+
+    Returns compact problem dicts; an empty list means the book is consistent.
+    Cross-currency transfer pairs are an exchange, not a problem, and are
+    excluded from the per-currency net check.
+    """
+    problems=[]
+    def add(check,**fields): problems.append({"check":check,**{k:v for k,v in fields.items() if v is not None}})
+    for r in db.execute("""SELECT r.id,r.date,r.sum,COALESCE(SUM(rc.money),0) allocated FROM register r
+        LEFT JOIN reg_cat rc ON rc.register_id=r.id WHERE r.type NOT IN (?) GROUP BY r.id
+        HAVING r.sum IS NULL OR r.sum<>COALESCE(SUM(rc.money),0) ORDER BY r.id""",(_TEMPLATE_TYPE,)).fetchall():
+        add("allocation_sum",id=r["id"],date=r["date"],sum_minor=r["sum"],allocated_minor=r["allocated"])
+    for r in db.execute("""SELECT r.id,r.date,r.sum FROM register r WHERE r.type NOT IN (?)
+        AND NOT EXISTS(SELECT 1 FROM reg_cat rc WHERE rc.register_id=r.id) ORDER BY r.id""",(_TEMPLATE_TYPE,)).fetchall():
+        add("missing_allocation",id=r["id"],date=r["date"],sum_minor=r["sum"])
+    tr=db.execute("""SELECT r.id,r.sum,r.connected_id,r.account_id,a.currency_code FROM register r
+        JOIN accounts a ON a.id=r.account_id WHERE r.type=2""").fetchall()
+    by_id={x["id"]:x for x in tr}; cross=set()
+    for x in tr:
+        partner=by_id.get(x["connected_id"])
+        if partner is None: add("transfer_link",id=x["id"],connected_id=x["connected_id"]); continue
+        if partner["connected_id"]!=x["id"]: add("transfer_asymmetric",id=x["id"],connected_id=x["connected_id"])
+        if partner["account_id"]==x["account_id"]: add("transfer_same_account",id=x["id"])
+        if x["id"]<partner["id"]:
+            if x["currency_code"]!=partner["currency_code"]: cross.update((x["id"],partner["id"]))
+            elif (x["sum"] or 0)+(partner["sum"] or 0)!=0:
+                add("transfer_pair_sum",id=x["id"],partner_id=partner["id"],sum_minor=x["sum"],partner_sum_minor=partner["sum"])
+    net={}
+    for x in tr:
+        if x["id"] not in cross: net[x["currency_code"]]=net.get(x["currency_code"],0)+(x["sum"] or 0)
+    for cur,v in sorted(net.items()):
+        if v: add("transfer_net",currency=cur,net_minor=v)
+    for r in db.execute("PRAGMA foreign_key_check").fetchall():
+        add("foreign_key",table=r[0],rowid=r[1],parent=r[2])
+    for r in db.execute("""SELECT rc.id,rc.register_id,rc.category_id FROM reg_cat rc
+        WHERE NOT EXISTS(SELECT 1 FROM register r WHERE r.id=rc.register_id)
+           OR NOT EXISTS(SELECT 1 FROM categories c WHERE c.id=rc.category_id) ORDER BY rc.id""").fetchall():
+        add("orphan_allocation",id=r["id"],register_id=r["register_id"],category_id=r["category_id"])
+    for r in db.execute("""SELECT r.id,r.date,rc.money,c.name,c.type kind FROM register r
+        JOIN reg_cat rc ON rc.register_id=r.id JOIN categories c ON c.id=rc.category_id
+        WHERE r.type NOT IN (?) AND ((c.type=1 AND rc.money>0) OR (c.type=2 AND rc.money<0))
+        ORDER BY r.id""",(_TEMPLATE_TYPE,)).fetchall():
+        add("allocation_sign",id=r["id"],date=r["date"],allocation_minor=r["money"],category=r["name"],category_type=r["kind"])
+    for r in db.execute("SELECT id,date,sum FROM register WHERE type NOT IN (?,3,5) AND sum=0 ORDER BY id",(_TEMPLATE_TYPE,)).fetchall():
+        add("zero_amount",id=r["id"],date=r["date"])
+    today=date.today().isoformat()
+    for r in db.execute("SELECT id,date FROM register WHERE type NOT IN (?) AND date>? ORDER BY id",(_TEMPLATE_TYPE,today)).fetchall():
+        add("future_date",id=r["id"],date=r["date"])
+    return problems
+
+def _ledger_result(db,payload):
+    """Attach the post-write invariant verdict; data is already committed, so this reports, never rolls back."""
+    problems=_invariants(db)
+    payload["invariants_ok"]=not problems
+    if problems: payload["invariants_problems"]=problems
+    return payload
+
+@mcp.tool()
+def check_invariants()->dict[str,Any]:
+    """Read-only ledger invariant check: allocation sums, transfer pairing, references, signs, zero sums, future dates. {"ok": true} or {"ok": false, "problems": [...]}."""
+    with get_db() as db:
+        problems=_invariants(db)
+        return {"ok":True} if not problems else {"ok":False,"problems":problems}
+
 @mcp.tool()
 def list_accounts()->dict[str,Any]:
     """List visible accounts and currency precision."""
@@ -242,7 +310,7 @@ def transfer_between_accounts(source_account:str,destination_account:str,amount:
             db.execute("INSERT INTO reg_cat(register_id,category_id,money,price) VALUES(?,?,?,?)",(in_id,dst_cat["id"],minor,minor))
             db.commit()
         except Exception: db.rollback(); raise
-        return {"success":True,"source_transaction_id":out_id,"destination_transaction_id":in_id,"amount":float(value),"currency":src["currency_code"],"source":src["name"],"destination":dst["name"],"date":transaction_date,"linked":True}
+        return _ledger_result(db,{"success":True,"source_transaction_id":out_id,"destination_transaction_id":in_id,"amount":float(value),"currency":src["currency_code"],"source":src["name"],"destination":dst["name"],"date":transaction_date,"linked":True})
 
 @mcp.tool()
 def create_payee(name:str,parent_name:str="")->dict[str,Any]:
@@ -294,7 +362,7 @@ def update_transaction_date(transaction_id:int,transaction_date:str)->dict[str,A
         try:
             marks=','.join('?' for _ in ids);db.execute(f"UPDATE register SET date=? WHERE id IN ({marks})",(transaction_date,*ids));db.commit()
         except Exception: db.rollback();raise
-        return {"success":True,"transaction_ids":ids,"date":transaction_date}
+        return _ledger_result(db,{"success":True,"transaction_ids":ids,"date":transaction_date})
 
 @mcp.tool()
 def delete_transaction(transaction_id:int)->dict[str,Any]:
@@ -308,7 +376,7 @@ def delete_transaction(transaction_id:int)->dict[str,Any]:
         try:
             marks=','.join('?' for _ in ids);db.execute(f"DELETE FROM register WHERE id IN ({marks})",ids);db.commit()
         except Exception: db.rollback();raise
-        return {"success":True,"deleted_ids":ids}
+        return _ledger_result(db,{"success":True,"deleted_ids":ids})
 
 @mcp.tool()
 def edit_transaction(transaction_id:int,account_name:str,amount:float,category_allocations:list[dict[str,Any]],payee_name:str="",comment:str="",transaction_date:str="")->dict[str,Any]:
@@ -361,7 +429,7 @@ def edit_transaction(transaction_id:int,account_name:str,amount:float,category_a
             db.executemany("INSERT INTO reg_cat(register_id,category_id,money,price,comment) VALUES(?,?,?,?,?)",[(transaction_id,cat['id'],sign*part,part,notes.get(cat['id'])) for cat,part in cats])
             db.commit()
         except Exception:db.rollback();raise
-        return {"success":True,"id":transaction_id,"account":a['name'],"amount":float(value),"kind":"expense" if expense_kind==1 else "income","categories":[{"name":cat['name'],"amount":float(Decimal(part)/Decimal(digits))} for cat,part in cats],"payee":payee_name or None,"date":d}
+        return _ledger_result(db,{"success":True,"id":transaction_id,"account":a['name'],"amount":float(value),"kind":"expense" if expense_kind==1 else "income","categories":[{"name":cat['name'],"amount":float(Decimal(part)/Decimal(digits))} for cat,part in cats],"payee":payee_name or None,"date":d})
 
 @mcp.tool()
 def edit_transfer(transaction_id:int,source_account:str,destination_account:str,amount:float,comment:str="",transaction_date:str="")->dict[str,Any]:
@@ -395,7 +463,7 @@ def edit_transfer(transaction_id:int,source_account:str,destination_account:str,
             db.execute("INSERT INTO reg_cat(register_id,category_id,money,price) VALUES(?,?,?,?)",(out_row['id'],outcat['id'],-minor,minor))
             db.execute("INSERT INTO reg_cat(register_id,category_id,money,price) VALUES(?,?,?,?)",(in_row['id'],incat['id'],minor,minor));db.commit()
         except Exception:db.rollback();raise
-        return {"success":True,"source_transaction_id":out_row['id'],"destination_transaction_id":in_row['id'],"source":src['name'],"destination":dst['name'],"amount":float(value),"date":d}
+        return _ledger_result(db,{"success":True,"source_transaction_id":out_row['id'],"destination_transaction_id":in_row['id'],"source":src['name'],"destination":dst['name'],"amount":float(value),"date":d})
 
 @mcp.tool()
 def fix_account_balance(account_name:str,target_balance:float,transaction_date:str="",comment:str="")->dict[str,Any]:
@@ -415,7 +483,7 @@ def fix_account_balance(account_name:str,target_balance:float,transaction_date:s
             cur=db.execute("INSERT INTO register(date,time,sum,account_id,comment,rate,type,fixbalance,flag) VALUES(?,?,?,?,?,?,5,?,0)",(d,datetime.now().strftime("%H:%M:%S"),delta,a['id'],comment.strip(),digits*100,target_minor));txid=cur.lastrowid
             db.execute("INSERT INTO reg_cat(register_id,category_id,money,price) VALUES(?,?,?,?)",(txid,cat['id'],delta,abs(delta)));db.commit()
         except Exception:db.rollback();raise
-        return {"success":True,"transaction_id":txid,"account":a['name'],"previous_balance":float(Decimal(current)/Decimal(digits)),"balance":float(Decimal(target_minor)/Decimal(digits)),"adjustment":float(Decimal(delta)/Decimal(digits)),"date":d}
+        return _ledger_result(db,{"success":True,"transaction_id":txid,"account":a['name'],"previous_balance":float(Decimal(current)/Decimal(digits)),"balance":float(Decimal(target_minor)/Decimal(digits)),"adjustment":float(Decimal(delta)/Decimal(digits)),"date":d})
 
 @mcp.tool()
 def get_transaction_comments(transaction_id:int)->dict[str,Any]:
@@ -546,6 +614,6 @@ def add_transaction(account_name:str,category_name:str,amount:float,comment:str=
             cur=db.execute("INSERT INTO register(date,time,sum,account_id,payee_id,comment,rate,type,flag) VALUES(?,?,?,?,?,?,?,0,0)",(transaction_date,datetime.now().strftime("%H:%M:%S"),signed,a["id"],payee_id,comment.strip(),digits*100)); txid=cur.lastrowid
             db.execute("INSERT INTO reg_cat(register_id,category_id,money,price) VALUES(?,?,?,?)",(txid,cat["id"],signed,minor)); db.commit()
         except Exception: db.rollback(); raise
-        return {"success":True,"id":txid,"kind":"expense" if cat["type"]==1 else "income","amount":float(value),"currency":a["currency_code"],"account":a["name"],"category":cat["name"],"payee":payee_name.strip() or None,"date":transaction_date}
+        return _ledger_result(db,{"success":True,"id":txid,"kind":"expense" if cat["type"]==1 else "income","amount":float(value),"currency":a["currency_code"],"account":a["name"],"category":cat["name"],"payee":payee_name.strip() or None,"date":transaction_date})
 
 if __name__=="__main__": mcp.run()
