@@ -1,4 +1,10 @@
-# Sanuel Budget MCP Server
+# Sanuel Budget MCP
+
+**MCP-сервер, через который ИИ-агент ведёт ваш бюджет в Sanuel Family: читает счета, остатки и историю операций, добавляет расходы, доходы и переводы, правит и сверяет записи — и проверяет целостность книги после каждой записи.** / **An MCP server that lets an AI agent run your Sanuel Family budget: read accounts, balances and transactions; add expenses, income and transfers; edit and reconcile entries — with a ledger invariant check after every write.**
+
+![Sanuel Budget MCP — real tool calls on a demo database](docs/screenshot.png)
+
+*Реальные ответы `src/server.py` на демо-базе со схемой из тестового fixture. / Real responses of `src/server.py` on a demo database built from the test fixture schema.*
 
 Personal-use project for Sanuel Family; independent and not affiliated with its developers. Provided as-is without warranties, promises, or support obligations. / Проект для личного использования с Sanuel Family; независимый и не связанный с разработчиками приложения. Предоставляется «как есть», без гарантий, обещаний и обязательств по поддержке.
 
@@ -16,6 +22,22 @@ Personal-use project for Sanuel Family; independent and not affiliated with its 
 
 Сервер предоставляет инструменты MCP для чтения счетов, остатков, категорий, контрагентов и истории; добавления расходов и доходов; переводов; создания категорий и контрагентов по явному запросу; изменения, удаления и фиксации операций; чтения и изменения комментариев. Полный список — в [FUNCTIONS.md](FUNCTIONS.md); примеры — в [USER_GUIDE.md](USER_GUIDE.md).
 
+### Пример
+
+Спросите агента: «Покажи счета и остаток Main Card». Агент вызывает инструменты и получает:
+
+```text
+list_accounts() ->
+{"accounts": [{"id": 2, "name": "Cash", "currency_code": "RUB", "digits": 100},
+              {"id": 1, "name": "Main Card", "currency_code": "RUB", "digits": 100}]}
+
+get_account_balance("Main Card") ->
+{"account": "Main Card", "currency": "RUB", "balance": 4169.5,
+ "balance_minor": 416950, "digits": 100, "transaction_count": 4}
+```
+
+Дальше — обычными словами: «Добавь сегодня расход 450 ₽ со счёта Main Card, категория Coffee», «Переведи 2 000 ₽ с Main Card на Cash». Остальные запросы — в [USER_GUIDE.md](USER_GUIDE.md).
+
 ### Проверка возможных дублей
 
 Перед добавлением расхода или дохода сервер проверяет совпадения по счёту, дате и абсолютной сумме, при наличии уточняя по контрагенту/описанию. При совпадении запись не выполняется. ИИ должен показать найденные записи и спросить: отменить, изменить данные или намеренно добавить повтор. `allow_duplicate=true` допустимо только после явного подтверждения пользователя.
@@ -26,11 +48,13 @@ Personal-use project for Sanuel Family; independent and not affiliated with its 
 - Совместимая SQLite-база Sanuel Family; проверяйте совместимость схемы на копии.
 
 ```powershell
-py -3 -m venv .venv
+git clone https://github.com/AloneEgo/sanuel-family-mcp.git
+cd sanuel-family-mcp
+python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-В Unix используйте `.venv/bin/python`.
+На Windows подойдёт `python` или `py -3`; в Unix — `python3 -m venv .venv` и `.venv/bin/python`.
 
 ## Настройка Hermes
 
@@ -104,6 +128,22 @@ MIT; см. [LICENSE](LICENSE). Лицензия не означает подде
 
 This independent personal-use MCP server for Sanuel Family reads accounts, balances, categories, payees, and transaction history; adds expenses and income; transfers funds; creates categories and payees on explicit request; edits and deletes entries; reconciles balances; and reads or updates comments. See [FUNCTIONS.md](FUNCTIONS.md) for tools and [USER_GUIDE.md](USER_GUIDE.md) for examples.
 
+### Example
+
+Ask the agent: "Show accounts and the Main Card balance." The agent calls the tools and gets:
+
+```text
+list_accounts() ->
+{"accounts": [{"id": 2, "name": "Cash", "currency_code": "RUB", "digits": 100},
+              {"id": 1, "name": "Main Card", "currency_code": "RUB", "digits": 100}]}
+
+get_account_balance("Main Card") ->
+{"account": "Main Card", "currency": "RUB", "balance": 4169.5,
+ "balance_minor": 416950, "digits": 100, "transaction_count": 4}
+```
+
+Everything else is plain language too: "Add today's 450 RUB expense from Main Card, category Coffee", "Transfer 2,000 RUB from Main Card to Cash". More requests in [USER_GUIDE.md](USER_GUIDE.md).
+
 ### Possible duplicate check
 
 Before adding an expense or income, the server checks for matches by account, date, and absolute amount, optionally narrowing by payee/description. A match blocks the write. The AI should show candidates and ask whether to cancel, change details, or intentionally add a repeat. Use `allow_duplicate=true` only after explicit user confirmation.
@@ -114,11 +154,13 @@ Before adding an expense or income, the server checks for matches by account, da
 - A compatible Sanuel Family SQLite database; validate schema compatibility against a copy.
 
 ```powershell
-py -3 -m venv .venv
+git clone https://github.com/AloneEgo/sanuel-family-mcp.git
+cd sanuel-family-mcp
+python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-On Unix, use `.venv/bin/python`.
+On Windows use `python` or `py -3`; on Unix use `python3 -m venv .venv` and `.venv/bin/python`.
 
 ## Configure Hermes
 
