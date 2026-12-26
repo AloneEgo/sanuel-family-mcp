@@ -71,6 +71,28 @@ mcp_servers:
 
 В Unix используйте абсолютные пути вашей системы. Если переменная не задана или путь неверен, сервер не сможет открыть базу. После изменения конфигурации перезапустите Hermes и проверьте инструменты в целевом канале; успешный CLI-тест не гарантирует доступность в Telegram.
 
+## Другие MCP-клиенты
+
+Сервер — обычный stdio MCP-сервер (FastMCP): подходит любой клиент, который умеет запускать команду и передавать ей переменные окружения. Имена ключей различаются, но смысл один: `command` — Python из `.venv`, `args` — путь к `src/server.py`, `env` — `YABUDGET_DB`.
+
+Пример для Claude Desktop (`claude_desktop_config.json`, раздел `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "sanuel-budget": {
+      "command": "D:/path/to/repository/.venv/Scripts/python.exe",
+      "args": ["D:/path/to/repository/src/server.py"],
+      "env": {
+        "YABUDGET_DB": "D:/path/to/your-budget-file.db"
+      }
+    }
+  }
+}
+```
+
+В Unix — `/absolute/path/to/repository/.venv/bin/python`; в Cursor и других клиентах действует тот же конфиг (файл и место зависят от клиента). На Windows пути к базе с пробелами и не-ASCII в JSON лучше брать через прямые слэши. Нужен обычный SQLite-файл: зашифрованную базу (в описании программы упомянуто шифрование AES-256) обычный SQLite-драйвер не откроет, поэтому совместимость проверяйте на копии своей базы.
+
 ## Безопасность
 
 - Сделайте резервную копию; тестируйте запись только на отдельной копии базы.
@@ -176,6 +198,28 @@ mcp_servers:
 ```
 
 Use absolute paths for your platform. If the variable is unset or the path is invalid, the server cannot open the database. Restart Hermes after configuration changes and verify tool discovery in the target channel; CLI success alone does not prove Telegram availability.
+
+## Other MCP clients
+
+The server is a plain stdio MCP server (FastMCP): any client that can launch a command with environment variables works. Key names vary, but the meaning is the same: `command` is the `.venv` Python, `args` is the path to `src/server.py`, `env` carries `YABUDGET_DB`.
+
+Example for Claude Desktop (`claude_desktop_config.json`, the `mcpServers` block):
+
+```json
+{
+  "mcpServers": {
+    "sanuel-budget": {
+      "command": "D:/path/to/repository/.venv/Scripts/python.exe",
+      "args": ["D:/path/to/repository/src/server.py"],
+      "env": {
+        "YABUDGET_DB": "D:/path/to/your-budget-file.db"
+      }
+    }
+  }
+}
+```
+
+On Unix use `/absolute/path/to/repository/.venv/bin/python`; Cursor and other clients use the same block (file and location depend on the client). On Windows prefer forward slashes in JSON paths to the database. A plain SQLite file is required: an encrypted database (the product page mentions AES-256 encryption) will not open with the standard SQLite driver, so verify compatibility against a copy of your database.
 
 ## Safety
 
